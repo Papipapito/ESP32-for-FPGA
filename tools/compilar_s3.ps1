@@ -23,7 +23,8 @@ $flags = "-DESP32_S3_LCD169"
 if ($Version) { $flags += " -DFW_BUILD=\`"$Version\`"" }
 $fqbn = "esp32:esp32:esp32s3:USBMode=hwcdc,CDCOnBoot=default,UploadMode=default,FlashMode=qio,FlashSize=16M,PSRAM=opi,PartitionScheme=app3M_fat9M_16MB"
 $out = Join-Path $repo "build_s3"
-$args_ = @("compile", "--fqbn", $fqbn, "--build-property", "compiler.cpp.extra_flags=$flags", "--output-dir", $out)
+$cache = Join-Path $out "cache"                        # carpeta de compilacion fija (build_s3\cache, ignorada por git): la segunda vez tarda minutos
+$args_ = @("compile", "--fqbn", $fqbn, "--build-property", "compiler.cpp.extra_flags=$flags", "--output-dir", $out, "--build-path", $cache)
 if ($Puerto) { $args_ += @("--upload", "-p", $Puerto) }
 & $cli @args_ $tmp
 if ($LASTEXITCODE -ne 0) { throw "arduino-cli: error $LASTEXITCODE" }
