@@ -182,24 +182,42 @@ esquema de partición del FQBN.
 
 ### Waveshare ESP32-S3-LCD-1.69 (la de la MSXimus Z)
 
-El USB-C de la placa es el USB nativo del S3 (VID 303A). Compilar y grabar de una
-vez, con el módulo en COM5:
+El USB-C de la placa es el USB nativo del S3 (VID 303A). Se compila **con
+`tools\compilar_s3.ps1`**, que usa la tabla de particiones de la S3,
+`partitions_s3.csv` (desde el 18/12/2026). Compilar y grabar de una vez, con el
+módulo en COM5:
 
 ```powershell
-& arduino-cli compile --upload -p COM5 --fqbn "esp32:esp32:esp32s3:USBMode=hwcdc,CDCOnBoot=default,UploadMode=default,FlashMode=qio,FlashSize=16M,PSRAM=opi,PartitionScheme=app3M_fat9M_16MB" --build-property "compiler.cpp.extra_flags=-DESP32_S3_LCD169" "C:\ruta\ESP32-UNAPI-Firmware"
+.\tools\compilar_s3.ps1 -Puerto COM5
 ```
+
+**Por qué una tabla propia.** `partitions.csv` es la de las C6 de 4 MB: un solo hueco
+de aplicación. `partitions_s3.csv` es la misma, con un segundo hueco (`app1`, en
+0x400000) en la flash que sobraba. Con dos huecos, la **MSXimus Z actualiza la S3 desde
+su panel** (F12 → U → **E**): el companion le pregunta su versión (orden `v`, que
+contesta `FW_BUILD`), baja el firmware de msx.barcelona y se lo manda por la UART con la
+actualización por serie de ducasp (`B`, `Z`, `z`, `E`). La S3 lo escribe en el hueco que
+no corre y arranca con él. NVS, otadata, `app0` y la FFat siguen donde estaban: grabar la
+tabla nueva no pierde la WiFi, la configuración ni los certificados.
+
+**La primera vez, por USB-C.** Una S3 con un firmware anterior (sin la orden `v`) tiene
+la tabla de un solo hueco, y el Z lo dice («Graba la S3 una vez por USB»). Se graba una
+vez con `compilar_s3.ps1 -Puerto COMx`: escribe el bootloader, la tabla, otadata y la
+app, y no toca la FFat. Desde ahí, las versiones nuevas llegan desde el Z.
+
+**Publicar un firmware nuevo para el Z.** Subir `FW_BUILD` en `ESP32-UNAPI-Firmware.ino`
+(o `-Version`), compilar y dar el `.bin` de la app (`build_s3\ESP32-UNAPI-Firmware.ino.bin`)
+a `ota_publicar.py --s3 <bin> --s3-version <FW_BUILD>` del repositorio de la Zynq.
 
 La pantalla va **apaisada** (280×240) y con el USB-C a la derecha (`LCD_ROTATION 3`,
 `Display.ino`; para girarla 180° se compila con `-DLCD_ROTATION=1`). Las esquinas del
 panel son redondeadas y no hay nada pegado a ellas.
 
-⚠️ **Para actualizar una S3 que ya está en la caja se graba SOLO la app, a `0x10000`**
-(`ESP32-UNAPI-Firmware.ino.bin`), nunca el `merged.bin` a `0x0`: el merged lleva el
-bootloader y las particiones, y pisa la FFat con los certificados y la configuración:
-
-```powershell
-esptool --chip esp32s3 --port COM5 write_flash 0x10000 "C:\ruta\ESP32-UNAPI-Firmware.ino.bin"
-```
+⚠️ **Nunca el `merged.bin` a `0x0`** en una S3 que ya está en la caja: pisa la FFat con
+los certificados y la configuración. Y con la tabla de dos huecos, grabar **solo** la app a
+`0x10000` no basta si la S3 ya se actualizó desde el Z (puede estar corriendo `app1`): usa
+`compilar_s3.ps1 -Puerto`, que también pone otadata (`boot_app0.bin` a `0xe000`) para que
+arranque `app0`.
 
 ### Waveshare ESP32-C6 (MSXnano y MSXimus Tang)
 

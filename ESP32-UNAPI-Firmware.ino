@@ -80,6 +80,11 @@ unsigned char uchTLSHost[256];
 bool bHasHostName = false;
 
 const char chVer[4] = "1.0";
+// La version de esta compilacion (la que contesta 'v'). El companion de la MSXimus Z la compara con la de la linea s3= de su
+// manifiesto para saber si hay que actualizar la S3. Se cambia en cada firmware que se publique (o -DFW_BUILD=\"...\").
+#ifndef FW_BUILD
+#define FW_BUILD "2026.12.18"
+#endif
 byte btConnections[4] = {CONN_CLOSED,CONN_CLOSED,CONN_CLOSED,CONN_CLOSED};
 bool btSSHFilter[4] = {false,false,false,false};
 //UDP Objects
@@ -2201,6 +2206,9 @@ void received_data_parser () {
 
               SendResponse (CUSTOM_F_QUERY_SETTINGS, UNAPI_ERR_OK, strlen((char*)uchSettingsString), uchSettingsString);
             }
+            break;
+          case CUSTOM_F_GET_BUILD:
+            SendResponse(CUSTOM_F_GET_BUILD, UNAPI_ERR_OK, strlen(FW_BUILD), (unsigned char*)FW_BUILD);
             break;
           case CUSTOM_F_GET_VER:
             MSXLINK.write(CUSTOM_F_GET_VER);

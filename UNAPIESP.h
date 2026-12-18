@@ -90,6 +90,7 @@ enum CustomFunctions {
   CUSTOM_F_UPDATE_FW = 'U',
   CUSTOM_F_UPDATE_CERTS = 'u',
   CUSTOM_F_GET_VER = 'V',
+  CUSTOM_F_GET_BUILD = 'v',          // 18/12/2026 (MSXimus Z): la version del firmware en texto (FW_BUILD), para actualizarlo desde el Z
   CUSTOM_F_START_RS232_UPDATE = 'Z',
   CUSTOM_F_START_RS232_CERT_UPDATE = 'Y',
   CUSTOM_F_BLOCK_RS232_UPDATE = 'z',
