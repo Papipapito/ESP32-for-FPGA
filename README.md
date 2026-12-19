@@ -16,6 +16,7 @@ Firmware del **companion ESP32** para los cores MSX en FPGA de este proyecto:
 | **Pantalla** | Logo de arranque y pantalla de estado: WiFi, turbo y reloj (240×240, 320×172 o 280×240) |
 | **Turbo** | Lee el GPIO que el FPGA sube en modo turbo y lo pinta |
 | **Cinta web** | Solo en la S3 (MSXimus Z): sirve al File-Hunter del menú el catálogo de cintas TSX de tsx.eslamejor.com (sección de abajo) |
+| **«Mi PC»** | Solo en la S3 (MSXimus Z), desde el firmware 2026.12.19: las búsquedas `pc.` del menú bajan de la carpeta que comparte [Net Transfer](https://github.com/antxiko/msx-net-transfer) en el PC (sección de abajo) |
 
 Y nada más. Módulos compatibles, todos con ST7789 SPI:
 
@@ -277,6 +278,7 @@ esptool --chip esp32c6 --port COM13 write_flash 0x0 "C:\Users\alber\proyectosAI\
 | `ESP32-UNAPI-Firmware.ino` | Sketch principal: UNAPI, WiFi, bucle |
 | `Display.ino` | Perfiles 240×240, 320×172 (C6) y 280×240 (S3): logo, estado, reloj y turbo |
 | `TsxWeb.ino`, `tsxcat.h` | Cinta web y su catálogo (solo S3; en las C6 no compilan nada) |
+| `PcWeb.cpp`, `PcWeb.h`, `pcweb_core.h` | «Mi PC»: la carpeta de Net Transfer (solo S3) |
 | `UNAPIESP.h`, `ESP32BOARDS.h` | Órdenes propias, selección de placa/LCD y pines |
 | `CaRaices.h` | Raíces CA de serie para el TLS con validación (`tools/make_ca_raices.py`) |
 | `LogoMsx.h` | El logo MSX como máscara de 1 bit (lo genera `tools/make_logo_msx.py` a partir de `tools/logo_msx_src.png`) |
@@ -286,6 +288,20 @@ esptool --chip esp32c6 --port COM13 write_flash 0x0 "C:\Users\alber\proyectosAI\
 | `README-UNAPI.md`, `SSH UNAPI specification.md` | Documentación original de ducasp |
 
 ---
+
+## «Mi PC» (solo S3, `PcWeb.cpp`)
+
+Las búsquedas del File-Hunter que empiezan por `pc.` (`pc.`, `pc.zanac`, `pc.ip15 zanac`)
+llegan por la misma conexión virtual que la cinta web (`tsx.msximus`) y las contesta la S3
+con la carpeta que comparte **Net Transfer**, de [antxiko](https://github.com/antxiko/msx-net-transfer),
+en un PC de la misma red: anuncio por UDP 8089 cada segundo y HTTP en el 8088 (`/_list` y el
+fichero). Es una implementación propia del protocolo, sin código suyo (su licencia es
+PolyForm Noncommercial).
+
+El fichero se baja entero a la PSRAM antes de dárselo al MSX, para mandar por delante su
+CRC32: unos 7 MB como mucho. `pcweb_core.h` es el mismo fichero que usa el companion de la
+MSXimus Z cuando la red va por cable. El banco está en `tools/prueba_pcweb`. Probado en
+placa el 19/12/2026.
 
 ## Cinta web (solo S3, `TsxWeb.ino`)
 
