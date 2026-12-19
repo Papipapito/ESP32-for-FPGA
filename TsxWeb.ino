@@ -24,6 +24,7 @@
 #include <WiFiClientSecure.h>
 #include <HTTPClient.h>
 #include "tsxcat.h"
+#include "PcWeb.h"                  // las busquedas "pc." del menu (19/12/2026)
 
 #define TSXWEB_HOST     "tsx.eslamejor.com"
 #define TSXWEB_MAGIC    "tsx.msximus"
@@ -178,7 +179,7 @@ static bool tsxDlStart(uint16_t idx) {
 // ---- la conexion virtual ----
 class TsxVirtualClient : public WiFiClient {
  public:
-  TsxVirtualClient() : _hdr(NULL), _hlen(0), _hpos(0), _bpos(0), _dl(false), _open(true), _answered(false), _fin(0), _nav(0), _nrd(0) { reg(); Serial.println("[tsxweb] conexion virtual abierta"); }
+  TsxVirtualClient() : _hdr(NULL), _hlen(0), _hpos(0), _bpos(0), _dl(false), _open(true), _answered(false), _fin(0), _nav(0), _nrd(0), _pc(NULL), _ppos(0) { reg(); Serial.println("[tsxweb] conexion virtual abierta"); }
   int connect(IPAddress ip, uint16_t port) override { return 1; }
   int connect(IPAddress ip, uint16_t port, int32_t t) override { return 1; }
   int connect(const char* h, uint16_t p) override { return 1; }
@@ -194,6 +195,7 @@ class TsxVirtualClient : public WiFiClient {
   }
   int available() override {
     if (!_open) return 0;
+    if (_pc) { uint32_t a = _pc->done ? _pc->rsplen + _pc->filelen - _ppos : 0; return a > 32767 ? 32767 : (int)a; }
     // (18/09: se probo un delay(2) aqui por si una respuesta instantanea perdia bytes en el enlace; no cambio nada:
     //  los bytes de mas/menos eran el ESP32-1732S019 en brownout, ver LEEME. Sin retraso.)
     uint32_t a = _hlen - _hpos;
@@ -206,6 +208,12 @@ class TsxVirtualClient : public WiFiClient {
   int read(uint8_t* buf, size_t n) override {
     if (!_open) return 0;
     size_t got = 0;
+    if (_pc) {
+      if (!_pc->done) return 0;
+      if (_ppos < _pc->rsplen) { size_t k = _pc->rsplen - _ppos; if (k > n) k = n; memcpy(buf, _pc->rsp + _ppos, k); _ppos += k; got = k; }
+      if (got < n && _ppos >= _pc->rsplen) { size_t k = _pc->rsplen + _pc->filelen - _ppos; if (k > n - got) k = n - got; if (k) { memcpy(buf + got, _pc->file + (_ppos - _pc->rsplen), k); _ppos += k; got += k; } }
+      return (int)got;
+    }
     if (_hpos < _hlen) { size_t k = _hlen - _hpos; if (k > n) k = n; memcpy(buf, _hdr + _hpos, k); _hpos += k; got += k; }
     if (_dl && got < n) {
       uint32_t avail = g_dl.got - _bpos; size_t k = n - got; if (k > avail) k = avail;
@@ -215,11 +223,12 @@ class TsxVirtualClient : public WiFiClient {
     if (_dl) _nrd++;
     return (int)got;
   }
-  int peek() override { if (_hpos < _hlen) return _hdr[_hpos]; if (_dl && _bpos < g_dl.got) return g_dl.buf[_bpos]; return -1; }
+  int peek() override { if (_pc) return -1; if (_hpos < _hlen) return _hdr[_hpos]; if (_dl && _bpos < g_dl.got) return g_dl.buf[_bpos]; return -1; }
   void flush() override {}
   uint8_t connected() override {                                  // 0 = cerrada: cuando se ha entregado todo (o fallo)
     if (!_open) return 0;
     if (!_answered) return 1;
+    if (_pc) { if (!_pc->done || _ppos < _pc->rsplen + _pc->filelen) return 1; if (!_fin) _fin = millis(); return 0; }
     if (_hpos < _hlen) return 1;
     if (!_dl) return 0;
     if (g_dl.done && !g_dl.ok) { if (!_fin) { _fin = millis(); Serial.println("[tsxweb] connected() -> 0: descarga mala"); } return 0; }
@@ -231,6 +240,7 @@ class TsxVirtualClient : public WiFiClient {
   void stop() override {
     if (!_open) return;
     _open = false;
+    if (_pc) { pcWebStop(_pc); _pc = NULL; }
     if (_dl) { if (g_dl.running) g_dl.abort = true; else if (g_dl.buf) { free(g_dl.buf); g_dl.buf = NULL; } }
     if (_hdr) { free(_hdr); _hdr = NULL; }
     for (int i = 0; i < 4; i++) if (s_reg[i] == this) s_reg[i] = NULL;
@@ -248,6 +258,7 @@ class TsxVirtualClient : public WiFiClient {
   }
   void answer() {
     _answered = true;
+    if (pcWebIsQuery(_req.c_str())) { _pc = pcWebStart(_req.c_str()); if (!_pc) head(503, 0); return; }
     char q[64] = {0};
     int pq = _req.indexOf("char=");
     if (pq >= 0) tsxQueryDecode(_req.c_str() + pq + 5, q, sizeof q);
@@ -291,6 +302,7 @@ class TsxVirtualClient : public WiFiClient {
   }
   String _req; uint8_t* _hdr; size_t _hlen, _hpos; uint32_t _bpos; bool _dl, _open, _answered;
   unsigned long _fin; uint32_t _nav, _nrd;
+  PcJob* _pc; uint32_t _ppos;                                     // "mi PC": la respuesta la hace un hilo de PcWeb.cpp
 };
 TsxVirtualClient* TsxVirtualClient::s_reg[4] = {NULL, NULL, NULL, NULL};
 

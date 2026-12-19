@@ -83,7 +83,7 @@ const char chVer[4] = "1.0";
 // La version de esta compilacion (la que contesta 'v'). El companion de la MSXimus Z la compara con la de la linea s3= de su
 // manifiesto para saber si hay que actualizar la S3. Se cambia en cada firmware que se publique (o -DFW_BUILD=\"...\").
 #ifndef FW_BUILD
-#define FW_BUILD "2026.12.18"
+#define FW_BUILD "2026.12.19"
 #endif
 byte btConnections[4] = {CONN_CLOSED,CONN_CLOSED,CONN_CLOSED,CONN_CLOSED};
 bool btSSHFilter[4] = {false,false,false,false};
