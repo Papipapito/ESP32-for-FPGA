@@ -17,7 +17,7 @@ bool tsxWebIsMagic(IPAddress ip) { return ip == IPAddress(127, 0, 0, 1); }
 
 class PcVirtualClient : public WiFiClient {
  public:
-  PcVirtualClient() : _pc(NULL), _pos(0), _fin(0), _open(true), _answered(false) { for (int i = 0; i < 4; i++) if (!s_reg[i]) { s_reg[i] = this; break; } }
+  PcVirtualClient() : _pc(NULL), _pos(0), _fin(0), _open(true), _answered(false), _no("") { for (int i = 0; i < 4; i++) if (!s_reg[i]) { s_reg[i] = this; break; } }
   ~PcVirtualClient() { stop(); }
   int connect(IPAddress ip, uint16_t port) override { return 1; }
   int connect(IPAddress ip, uint16_t port, int32_t t) override { return 1; }
@@ -29,17 +29,20 @@ class PcVirtualClient : public WiFiClient {
   size_t write(const uint8_t* buf, size_t n) override {          // la peticion del menu
     if (!_open || _answered) return n;
     for (size_t i = 0; i < n && _req.length() < 700; i++) _req += (char)buf[i];
-    if (_req.indexOf("\r\n\r\n") >= 0) { _answered = true; if (pcWebIsQuery(_req.c_str())) _pc = pcWebStart(_req.c_str()); }
+    if (_req.indexOf("\r\n\r\n") >= 0) { _answered = true; if (pcWebIsQuery(_req.c_str())) _pc = pcWebStart(_req.c_str()); if (!_pc) _no = "HTTP/1.0 503 Service Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"; }
     return n;
   }
-  int available() override { uint32_t a = _open && _pc ? pcWebAvail(_pc, _pos) : 0; return a > 32767 ? 32767 : (int)a; }
+  int available() override { if (_open && *_no) return strlen(_no); uint32_t a = _open && _pc ? pcWebAvail(_pc, _pos) : 0; return a > 32767 ? 32767 : (int)a; }
   int read() override { uint8_t b; return read(&b, 1) == 1 ? b : -1; }
-  int read(uint8_t* buf, size_t n) override { return _open && _pc ? (int)pcWebRead(_pc, &_pos, buf, n) : 0; }
+  int read(uint8_t* buf, size_t n) override {
+    if (_open && *_no) { size_t k = strlen(_no); if (k > n) k = n; memcpy(buf, _no, k); _no += k; return k; }
+    return _open && _pc ? (int)pcWebRead(_pc, &_pos, buf, n) : 0;
+  }
   int peek() override { return -1; }
   void flush() override {}
   uint8_t connected() override {                                  // 0 = entregado todo, el PC ha cortado o no era una busqueda "pc."
     if (!_open) return 0;
-    if (!_answered || (_pc && pcWebOpen(_pc, _pos))) return 1;
+    if (!_answered || *_no || (_pc && pcWebOpen(_pc, _pos))) return 1;
     if (!_fin) _fin = millis();
     return 0;
   }
@@ -51,7 +54,7 @@ class PcVirtualClient : public WiFiClient {
   }
   static PcVirtualClient* s_reg[4];
  private:
-  String _req; PcJob* _pc; uint32_t _pos; unsigned long _fin; bool _open, _answered;
+  String _req; PcJob* _pc; uint32_t _pos; unsigned long _fin; bool _open, _answered; const char* _no;     // _no: respuesta sin trabajo detras
 };
 PcVirtualClient* PcVirtualClient::s_reg[4] = {NULL, NULL, NULL, NULL};
 

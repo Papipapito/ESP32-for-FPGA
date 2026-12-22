@@ -14,5 +14,7 @@ start /b "" .\servidor.exe compartida
 ping -n 2 127.0.0.1 >nul
 .\%EXE% compartida con
 set E=%ERRORLEVEL%
+if "%2"=="c6" if "%E%"=="0" .\%EXE% compartida lento
+if errorlevel 1 set E=1
 taskkill /f /im servidor.exe >nul
 exit /b %E%

@@ -30,6 +30,19 @@ int main(int, char** v) {
 #ifdef PCWEB_STREAM
   if (!strcmp(v[2], "con")) { extern int g_crcms; std::string d = v[1]; PcJob* j = pcWebStart("GET /x?type=rom&char=pc.ip1+grande&download=0 HTTP/1.1\r\n\r\n"); while (!j->done) Sleep(1); CHECK(j->net && !j->file, "va por la red"); corta = 100000; lee(j); CHECK(R.size() >= 100000 && R.size() < 101000, "a medias"); pcWebStop(j); corta = ~0u; pide("rom", "pc.zanac", -1); CHECK(n_lista() == 2, "tras dejarlo a medias");
     g_crcms = -1; pide("rom", "pc.ip1+grande", -1); pide("rom", "pc.ip1+grande", 0); std::string c = cuerpo(); size_t l = c.find('\n'); CHECK(c.compare(0, l, "size:8388608,load:R,name:grande8M.rom") == 0, "sin crc: %s", c.substr(0, l).c_str()); CHECK(c.size() - l - 1 == 8388608, "entero sin crc: %u", (unsigned)(c.size() - l - 1)); g_crcms = 12000; }
+  if (!strcmp(v[2], "lento")) {   // la placa: 80 KB/s, y una parada de 15 s con el fichero a medias; el PC no puede cortar
+    PcJob* j = pcWebStart("GET /x?type=rom&char=pc.ip1+grande&download=0 HTTP/1.1\r\n\r\n"); while (!j->done) Sleep(1);
+    CHECK(j->net != NULL, "sin conexion"); std::string x; uint8_t b[2048]; uint32_t pos = 0; unsigned long t = millis(), quieto = t; bool parado = false; printf("   pcw_http_t %u B, pcw_query_t %u B, pcw_list_t %u B, rsp %u B\n", (unsigned)sizeof(pcw_http_t), (unsigned)sizeof(pcw_query_t), (unsigned)sizeof(pcw_list_t), (unsigned)PCW_RSPMAX);
+    while (pcWebOpen(j, pos) && millis() - quieto < 10000) {
+      uint32_t a = pcWebAvail(j, pos), k = a ? pcWebRead(j, &pos, b, a > sizeof b ? sizeof b : a) : 0;
+      if (k) { x.append((char*)b, k); quieto = millis(); } else Sleep(1);
+      if (!parado && pos > 100000) { Sleep(15000); parado = true; quieto = millis(); }
+      if (millis() - t < 40000) Sleep(k / 80);       // 40 s despacio y el resto a tope
+    }
+    printf("   lector lento: %u B en %lu s\n", (unsigned)x.size(), (millis() - t) / 1000);
+    size_t l = x.find("size:"), n = x.find('\n', l), q = x.find("crc:", l); CHECK(l != std::string::npos && q < n, "meta");
+    CHECK(x.size() - n - 1 == 8388608, "entero: %u", (unsigned)(x.size() - n - 1)); CHECK((uint32_t)strtoul(x.c_str() + q + 4, 0, 16) == (uint32_t)~pcw_crc(~0u, (const uint8_t*)x.data() + n + 1, x.size() - n - 1), "crc"); pcWebStop(j);
+  }
 #endif
   unsigned long t = millis(); while (g_hilos && millis() - t < 10000) Sleep(10); CHECK(!g_hilos && !pcBusy, "hilos vivos: %ld", g_hilos);
   printf("%s: %d bien, %d mal\n", mal ? "FALLO" : "TODO BIEN", bien, mal); return mal != 0; }

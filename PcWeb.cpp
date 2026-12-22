@@ -27,7 +27,7 @@
 #ifdef PCWEB_STREAM
   #define PC_MALLOC(n)    malloc(n)
   #define PC_CALLOC(a, b) calloc(a, b)
-  #define PC_STACK 8192
+  #define PC_STACK 16384
   #define PC_CORE  0                 // la C6 solo tiene un nucleo
 #else
   #define PC_MALLOC(n)    ps_malloc(n)
