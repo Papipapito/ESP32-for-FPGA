@@ -61,11 +61,14 @@ enum SupportedBaudRates {
   #error "ESP32-WROOM no esta soportado en este repositorio (solo C6 y S3)"
 #endif
 #ifdef ESP32_S3
+  #define HAVE_PCWEB 1        // Net Transfer, de antxiko (PcWeb.cpp): la carpeta del PC en el menu, en todas
   #define HAVE_TSXWEB 1       // cinta web de tsx.eslamejor (TsxWeb.ino + tsxcat.h): solo la Zynq, las C6 no la llevan
   #define FLASH_16M           // ESP32-1732S019 = modulo N16R8; S3-LCD-1.69 = S3R8 + W25Q128 (16 MB las dos)
 #else
   #define ESP32_C6
   #define FLASH_4M
+  #define HAVE_PCWEB 1        // Net Transfer (PcWeb.cpp + PcC6.ino)
+  #define PCWEB_STREAM 1      // sin PSRAM: el fichero no se guarda, pasa del PC al MSX segun llega
 #endif
 #define ESP32BAUDRATE BR859372
 

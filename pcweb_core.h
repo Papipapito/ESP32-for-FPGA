@@ -236,7 +236,7 @@ static uint32_t pcw_rspmsg(const char *msg, char *d)                     /* una 
 }
 #define PCW_NOPC "PC no encontrado: abre Net Transfer / PC not found"
 
-static uint32_t pcw_rspmeta(const pcw_list_t *l, const pcw_ent_t *e, uint32_t crc, char *d)   /* cabecera + linea meta; detras va el fichero */
+static uint32_t pcw_rspmeta2(const pcw_list_t *l, const pcw_ent_t *e, int hascrc, uint32_t crc, char *d)   /* cabecera + linea meta; detras va el fichero */
 {
     char nm[PCW_NAMEMETA + 1], meta[PCW_NAMEMETA + 80];
     uint32_t k, i, n = pcw_fold(l->pool + e->off, nm, sizeof nm), tot = pcw_len(l->pool + e->off);
@@ -244,12 +244,14 @@ static uint32_t pcw_rspmeta(const pcw_list_t *l, const pcw_ent_t *e, uint32_t cr
     if (e->addext) { if (n > PCW_NAMEMETA - 4u) n = PCW_NAMEMETA - 4u; n += pcw_put(nm + n, e->type == PCW_ROM ? ".rom" : ".dsk"); nm[n] = 0; }
     for (i = 0; i < n; i++) if (nm[i] == ',') nm[i] = '_';               /* la coma separa los campos de la meta */
     k = pcw_put(meta, "size:"); k += pcw_dec(meta + k, e->size);
-    k += pcw_put(meta + k, ",load:R,crc:");
-    for (i = 0; i < 8u; i++) { uint32_t h = (crc >> (28u - 4u * i)) & 15u; meta[k++] = (char)(h < 10u ? '0' + h : 'a' + h - 10u); }
+    k += pcw_put(meta + k, hascrc ? ",load:R,crc:" : ",load:R");   /* sin CRC, el menu no compara (la C6 con un fichero enorme) */
+    for (i = 0; hascrc && i < 8u; i++) { uint32_t h = (crc >> (28u - 4u * i)) & 15u; meta[k++] = (char)(h < 10u ? '0' + h : 'a' + h - 10u); }
     k += pcw_put(meta + k, ",name:"); k += pcw_put(meta + k, nm); meta[k++] = '\n'; meta[k] = 0;
     n = pcw_head(d, 200, k + e->size);
     return n + pcw_put(d + n, meta);
 }
+
+static uint32_t pcw_rspmeta(const pcw_list_t *l, const pcw_ent_t *e, uint32_t crc, char *d) { return pcw_rspmeta2(l, e, 1, crc, d); }
 
 static uint32_t pcw_getlist(char *d) { return pcw_put(d, "GET /_list?from=0&limit=5000 HTTP/1.0\r\nConnection: close\r\n\r\n"); }
 static uint32_t pcw_getfile(const pcw_list_t *l, const pcw_ent_t *e, char *d)   /* d: 3 * PCW_LINE + 80 */

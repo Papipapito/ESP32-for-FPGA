@@ -83,7 +83,7 @@ const char chVer[4] = "1.0";
 // La version de esta compilacion (la que contesta 'v'). El companion de la MSXimus Z la compara con la de la linea s3= de su
 // manifiesto para saber si hay que actualizar la S3. Se cambia en cada firmware que se publique (o -DFW_BUILD=\"...\").
 #ifndef FW_BUILD
-#define FW_BUILD "2026.12.19"
+#define FW_BUILD "2026.12.22"
 #endif
 byte btConnections[4] = {CONN_CLOSED,CONN_CLOSED,CONN_CLOSED,CONN_CLOSED};
 bool btSSHFilter[4] = {false,false,false,false};
@@ -3015,7 +3015,7 @@ proccesscmd:
   
               if ((ucDQNflags&2)&&(!ucIsIp))
                 SendResponse(btCommand,UNAPI_ERR_INV_IP,0,0);
-#ifdef HAVE_TSXWEB
+#ifdef HAVE_PCWEB
               else if (!ucIsIp && tsxWebDnsHook((const char*)&btCommandData[1]))
               {
                 // Cinta web (TsxWeb.ino): "tsx.msximus" = este mismo ESP por el loopback (servidor local en el 80)
@@ -3057,7 +3057,7 @@ proccesscmd:
           else
           {
             btCommandData[uiCmdDataLen]=0; //zero terminate the DNS strings
-#ifdef HAVE_TSXWEB
+#ifdef HAVE_PCWEB
             if (tsxWebDnsHook((const char*)btCommandData))
             {
               // Cinta web (TsxWeb.ino): "tsx.msximus" = este mismo ESP por el loopback (servidor local en el 80)
@@ -3210,7 +3210,7 @@ proccesscmd:
                       if (btConnections[uiForHelper] == CONN_CLOSED)
                         break;
                     btCMDConnNumber = uiForHelper+1;
-#ifdef HAVE_TSXWEB
+#ifdef HAVE_PCWEB
                     if (tsxWebIsMagic(externalIP))
                     {
                       // Cinta web (TsxWeb.ino): 127.0.0.1 = conexion VIRTUAL servida por este mismo ESP (sin socket)
@@ -3224,7 +3224,7 @@ proccesscmd:
                     ClientList[uiForHelper]->setNoDelay(!stDeviceConfiguration.ucNagle);
 
                     btCMDBeginRet = ClientList[uiForHelper]->connect(externalIP,uiCMDRemotePort,uiCMDLocalPort);
-#ifdef HAVE_TSXWEB
+#ifdef HAVE_PCWEB
                     }
 #endif
                     if (btCMDBeginRet)
@@ -3934,7 +3934,7 @@ void loop() {
     g_lastUartMs = millis();          // actividad del enlace MSX (indicador de la pantalla)
     received_data_parser();
   }
-#ifdef HAVE_TSXWEB
+#ifdef HAVE_PCWEB
   tsxWebPoll();                       // Cinta web (TsxWeb.ino): servidor local del catalogo de tsx.eslamejor
 #endif
 
